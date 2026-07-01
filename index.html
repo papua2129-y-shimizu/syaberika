@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>しゃべりカード ルーレット</title>
+  <!-- Tailwind CSS (スタイリング用) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts (丸みのある可愛い日本語フォント) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+  
+  <style>
+    body {
+      font-family: 'Zen Maru Gothic', sans-serif;
+      background-color: #fefcf3; /* 淡いクリーム色 */
+    }
+
+    /* 紙のカードをめくるような立体感と影 */
+    .card-shadow {
+      box-shadow: 0 15px 30px rgba(0, 0, 0, 0.08), 0 5px 15px rgba(0, 0, 0, 0.04);
+    }
+
+    /* 決定時の弾むアニメーション */
+    @keyframes bounce-in {
+      0% { transform: scale(0.9); opacity: 0.8; }
+      50% { transform: scale(1.08); }
+      75% { transform: scale(0.97); }
+      100% { transform: scale(1); }
+    }
+    .animate-bounce-in {
+      animation: bounce-in 0.5s ease-out forwards;
+    }
+
+    /* ルーレット回転中のシャッフルアニメーション（微振動） */
+    @keyframes subtle-shake {
+      0% { transform: translateY(0); }
+      50% { transform: translateY(-2px); }
+      100% { transform: translateY(0); }
+    }
+    .animate-shake {
+      animation: subtle-shake 0.1s ease-in-out infinite;
+    }
+
+    /* カスタムスクロールバー（使用済みリスト用） */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-4 md:p-6 text-slate-800">
+
+  <!-- メインコンテンツラッパー -->
+  <div class="max-w-4xl w-full mx-auto bg-amber-50/50 rounded-3xl p-4 md:p-8 border-4 border-amber-200/60 shadow-sm flex-grow flex flex-col justify-between">
+    
+    <!-- 1. ヘッダーエリア -->
+    <header class="text-center mb-6">
+      <div class="inline-block bg-white px-4 py-1.5 rounded-full text-sm md:text-base text-amber-700 border-2 border-amber-200 font-bold mb-2 shadow-sm">
+        📅 <span id="today-date">2026年 --月 --日 (---)</span>
+      </div>
+      <h1 class="text-3xl md:text-5xl font-black text-amber-600 tracking-wider drop-shadow-sm flex items-center justify-center gap-2">
+        💬 しゃべりカード ルーレット
+      </h1>
+      <p class="text-slate-500 text-sm md:text-base mt-1 font-bold">みんなで楽しくお話しよう！今日のテーマを決めるよ！</p>
+    </header>
+
+    <!-- 2. メインカード表示エリア -->
+    <main class="flex-grow flex flex-col items-center justify-center my-4">
+      
+      <!-- 「ダララララン」演出用テキスト -->
+      <div id="drum-roll-text" class="h-8 text-amber-500 font-black text-lg md:text-2xl invisible animate-pulse mb-1">
+        🥁 ダララララララン・・・！
+      </div>
+
+      <!-- 決定時のお祝いラベル -->
+      <div id="decided-badge" class="bg-gradient-to-r from-emerald-400 to-teal-500 text-white text-base md:text-xl font-black px-6 py-2 rounded-full shadow-md z-10 -mb-4 transition-all duration-300 scale-0 opacity-0">
+        ✨ 今日のテーマに決定！ ✨
+      </div>
+
+      <!-- メインカード本体 -->
+      <div id="topic-card" class="w-full max-w-2xl bg-white rounded-[2.5rem] border-8 border-amber-300 p-8 md:p-12 text-center card-shadow transition-all duration-300 flex flex-col items-center justify-center min-h-[250px] md:min-h-[350px] relative overflow-hidden">
+        
+        <!-- 背景のうっすらとした飾り -->
+        <div class="absolute inset-0 flex items-center justify-center opacity-[0.03] select-none pointer-events-none">
+          <span class="text-[15rem] font-bold">💬</span>
+        </div>
+
+        <!-- カード内部のサブテキスト -->
+        <div id="card-status" class="text-amber-500 font-black text-sm md:text-lg tracking-widest uppercase mb-4">
+          カードをめくろう！
+        </div>
+
+        <!-- お題のテキスト本体 (大型モニターを考慮して超巨大フォントサイズ) -->
+        <div id="topic-text" class="text-2xl md:text-4xl lg:text-5xl font-black text-slate-800 leading-normal md:leading-relaxed break-words px-2 max-w-full z-10">
+          スタート ボタンを おしてね！
+        </div>
+      </div>
+
+      <!-- 操作ガイド (スペースキーでの操作) -->
+      <div class="text-xs md:text-sm text-slate-400 font-bold mt-4 bg-slate-100 px-3 py-1 rounded-full border border-slate-200">
+       ⌨️ キーボードの「スペースキー」でも スタート / ストップ できるよ！
+      </div>
+    </main>
+
+    <!-- 3. ボタンエリア -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 my-6">
+      
+      <!-- スタートボタン (オレンジ系で一番目立つ) -->
+      <button id="btn-start" class="col-span-1 py-4 md:py-6 bg-gradient-to-b from-orange-400 to-amber-500 hover:from-orange-500 hover:to-amber-600 text-white text-xl md:text-2xl font-black rounded-2xl shadow-md transform active:scale-95 transition-all border-b-4 border-amber-700 flex flex-col items-center justify-center gap-1">
+        <span>▶ スタート</span>
+        <span class="text-xs opacity-90 font-medium">ルーレットを回す</span>
+      </button>
+
+      <!-- ストップボタン (黄緑系で二番目に目立つ、初期は無効) -->
+      <button id="btn-stop" disabled class="col-span-1 py-4 md:py-6 bg-gradient-to-b from-emerald-400 to-teal-500 text-white text-xl md:text-2xl font-black rounded-2xl shadow-md transform active:scale-95 transition-all border-b-4 border-teal-700 flex flex-col items-center justify-center gap-1 opacity-50 cursor-not-allowed">
+        <span>🛑 ストップ</span>
+        <span class="text-xs opacity-90 font-medium">これで決定する</span>
+      </button>
+
+      <!-- 直前を戻すボタン (青系、お題取り消し) -->
+      <button id="btn-undo" class="col-span-1 py-4 md:py-6 bg-gradient-to-b from-sky-400 to-blue-500 hover:from-sky-500 hover:to-blue-600 text-white text-lg md:text-xl font-bold rounded-2xl shadow-md transform active:scale-95 transition-all border-b-4 border-blue-700 flex flex-col items-center justify-center gap-1">
+        <span>↩️ 1つ戻す</span>
+        <span class="text-xs opacity-90 font-medium">さっきのお題に戻す</span>
+      </button>
+
+      <!-- リセットボタン (赤系、警告色) -->
+      <button id="btn-reset" class="col-span-1 py-4 md:py-6 bg-gradient-to-b from-rose-400 to-red-500 hover:from-rose-500 hover:to-red-600 text-white text-lg md:text-xl font-bold rounded-2xl shadow-md transform active:scale-95 transition-all border-b-4 border-red-700 flex flex-col items-center justify-center gap-1">
+        <span>🔄 全部リセット</span>
+        <span class="text-xs opacity-90 font-medium">最初からやり直す</span>
+      </button>
+    </div>
+
+    <!-- 4. カウント（ステータス）表示 -->
+    <div class="grid grid-cols-3 gap-2 bg-white rounded-2xl p-4 border-2 border-amber-100 shadow-sm mb-4">
+      <div class="text-center border-r-2 border-slate-100">
+        <div class="text-xs md:text-sm text-slate-500 font-bold">ぜんぶのお題</div>
+        <div class="text-lg md:text-2xl font-black text-slate-700"><span id="count-total">0</span> <span class="text-xs md:text-sm">こ</span></div>
+      </div>
+      <div class="text-center border-r-2 border-slate-100">
+        <div class="text-xs md:text-sm text-emerald-600 font-bold">のこりのお題</div>
+        <div class="text-lg md:text-2xl font-black text-emerald-600"><span id="count-remaining">0</span> <span class="text-xs md:text-sm">こ</span></div>
+      </div>
+      <div class="text-center">
+        <div class="text-xs md:text-sm text-amber-600 font-bold">つかったお題</div>
+        <div class="text-lg md:text-2xl font-black text-amber-600"><span id="count-used">0</span> <span class="text-xs md:text-sm">こ</span></div>
+      </div>
+    </div>
+
+    <!-- 5. 使用済みお題リスト（開閉可能） -->
+    <div class="bg-white rounded-2xl border-2 border-amber-100 shadow-sm overflow-hidden">
+      <button id="btn-toggle-list" class="w-full px-4 py-3 bg-slate-50 hover:bg-slate-100 font-bold flex items-center justify-between text-slate-600 transition-colors text-sm md:text-base">
+        <span class="flex items-center gap-2">
+          📝 <span>つかったお題のリスト</span>
+        </span>
+        <span id="toggle-icon" class="transform transition-transform duration-200">▼</span>
+      </button>
+      
+      <div id="used-list-container" class="max-h-48 overflow-y-auto p-4 hidden border-t border-slate-100 bg-slate-50/50">
+        <ul id="used-list" class="list-decimal pl-5 space-y-1.5 text-xs md:text-sm text-slate-500 font-medium">
+          <!-- 使用済みのお題がここにJavaScriptで追加される -->
+        </ul>
+        <div id="no-used-text" class="text-center text-slate-400 text-xs md:text-sm py-4">
+          まだつかったお題はありません。
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- 6. 保存ステータス表示エリア -->
+  <div class="mt-4 flex items-center justify-center gap-4 text-xs text-slate-400 font-bold bg-slate-100/60 py-1.5 px-3 rounded-full border border-slate-200/60 max-w-xs mx-auto">
+    <span>💾 自動保存：<span class="text-emerald-600">ON</span></span>
+    <span class="text-slate-300">|</span>
+    <span>最終保存：<span id="save-time">なし</span></span>
+  </div>
+
+  <!-- 7. 教師用ミニメモ & フッター -->
+  <footer class="mt-2 text-center">
+    <div class="inline-block bg-sky-50 text-sky-800 border border-sky-200 rounded-lg px-4 py-2 text-xs md:text-sm font-bold shadow-sm mb-2">
+      💡 先生へのミニメモ：しゃべる時間は「30秒〜1分」に設定すると、朝の会・帰りの会にピッタリの長さになりますよ。
+    </div>
+    <div class="text-[10px] md:text-xs text-slate-400 font-semibold">
+      &copy; しゃべりカード ルーレット - 小学校の先生向け便利ツール
+    </div>
+  </footer>
+
+  <!-- カスタム確認モーダル（お題リセット用） -->
+  <div id="confirm-modal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 border-4 border-amber-300 shadow-2xl text-center transform scale-95 transition-all">
+      <div class="text-4xl mb-2">⚠️</div>
+      <h3 class="text-xl font-black text-slate-800 mb-2">リセットしてもいい？</h3>
+      <p class="text-sm text-slate-500 font-bold mb-6">これまでにつかったお題のきろくが、すべてきえて、最初からになります。</p>
+      <div class="grid grid-cols-2 gap-3">
+        <button id="modal-cancel" class="py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold rounded-xl transition-all">やめる</button>
+        <button id="modal-ok" class="py-2.5 bg-rose-500 hover:bg-rose-600 text-white font-bold rounded-xl shadow-md transition-all">リセットする</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- システム通知トースト -->
+  <div id="toast" class="fixed bottom-6 left-1/2 transform -translate-x-1/2 bg-slate-800 text-white font-bold text-sm px-6 py-3 rounded-full shadow-lg z-50 transition-all duration-300 opacity-0 pointer-events-none translate-y-4">
+    メッセージ
+  </div>
+
+  <!-- JavaScript 制御ロジック -->
+  <script>
+    // ==========================================
+    // お題リスト (初期データ)
+    // ==========================================
+    const topics = [
+      "最近、心が少し軽くなったことは？",
+      "うまくいかない時、自分にどんな言葉をかける？",
+      "今日はいい日かもと思うのはどんな時？",
+      "ちょっと緊張するとき、体はどうなる？",
+      "何かを始める前に、つい考えてしまうことは？",
+      "自分の中にある小さな勇気はどんなもの？",
+      "最近、前より平気になったことは？",
+      "いやな気持ちを小さくする方法は？",
+      "自分だけが知っている楽しみ方は？",
+      "これは自分らしいと思う行動は？",
+      "がんばりたいけど、ちょっと面倒なことは？",
+      "心の中に天気があるなら、今はどんな空？",
+      "自分に小さな賞をあげるなら、何賞？",
+
+      "最近見つけた、ちょっといい景色は？",
+      "何度見てもあきないものは？",
+      "音で好きなものを一つ選ぶなら？",
+      "さわり心地が好きなものは？",
+      "においで思い出すものは？",
+      "形が好きなものは？",
+      "つい見てしまうものは？",
+      "自分だけの小さなブームになりそうなものは？",
+      "最近、なんでだろうと思ったことは？",
+      "近くで見るとおもしろいものは？",
+      "遠くから見るときれいなものは？",
+      "一日だけ集めてみたいものは？",
+      "誰かに紹介したい小さな発見は？",
+
+      "係や当番で、見えにくいけど大事な仕事は？",
+      "教室で、これは助かると思う行動は？",
+      "話し合いで、あるとうれしい一言は？",
+      "みんなで使うものを長持ちさせるコツは？",
+      "初めて来た人に教えたい学校の使い方は？",
+      "下級生に伝えたい学校のひみつは？",
+      "困っていることに気づくサインは？",
+      "友達の話を聞くとき、目以外でできることは？",
+      "交代するときに大切な一言は？",
+      "失敗した人を笑わないためにできることは？",
+      "グループで一人だけ静かな時、どうする？",
+      "クラスにあると便利な合図は？",
+      "みんなの力が合わさったと思う場面は？",
+
+      "もし黒板が話せたら、何と言いそう？",
+      "もしランドセルに一つ機能を足せるなら？",
+      "もし教室の机を自由に動かせるなら、どんな形にする？",
+      "もし一日だけ音が見えたら、何色に見えそう？",
+      "もし学校に秘密のボタンがあるなら、何が起きる？",
+      "もし未来の教科書を一ページ見られるなら、何を見る？",
+      "もし動物が授業参観に来たら、何を見て驚く？",
+      "もし一つだけ校内のルールを実験で変えるなら？",
+      "もし雨の日だけ開く部屋があるなら、どんな部屋？",
+      "もし一つの道具だけで授業をするなら、何を選ぶ？",
+      "もし学校の中にまだ名前のない場所があるなら、何と名付ける？",
+      "もし友達の考えが色で見えたら、話し合いはどう変わる？",
+      "もし明日の自分にメモを一枚渡せるなら、何を書く？",
+
+      "今出たお題の答えを、絵で表してから話そう",
+      "同じお題に、二人でまったく違う答えを出してみよう"
+    ];
+
+    // ==========================================
+    // 状態管理変数
+    // ==========================================
+    let usedTopics = [];
+    let lastTopic = null;
+    let isRunning = false;
+    let rouletteInterval = null;
+    let tempCurrentTopic = ""; // 抽選中に一時表示されているお題
+    const STORAGE_KEY = "shaberiRouletteState";
+
+    // ==========================================
+    // DOM要素の取得
+    // ==========================================
+    const todayDateEl = document.getElementById("today-date");
+    const drumRollTextEl = document.getElementById("drum-roll-text");
+    const decidedBadgeEl = document.getElementById("decided-badge");
+    const topicCardEl = document.getElementById("topic-card");
+    const cardStatusEl = document.getElementById("card-status");
+    const topicTextEl = document.getElementById("topic-text");
+
+    const btnStart = document.getElementById("btn-start");
+    const btnStop = document.getElementById("btn-stop");
+    const btnUndo = document.getElementById("btn-undo");
+    const btnReset = document.getElementById("btn-reset");
+
+    const countTotalEl = document.getElementById("count-total");
+    const countRemainingEl = document.getElementById("count-remaining");
+    const countUsedEl = document.getElementById("count-used");
+
+    const btnToggleList = document.getElementById("btn-toggle-list");
+    const toggleIconEl = document.getElementById("toggle-icon");
+    const usedListContainer = document.getElementById("used-list-container");
+    const usedListEl = document.getElementById("used-list");
+    const noUsedTextEl = document.getElementById("no-used-text");
+
+    const confirmModal = document.getElementById("confirm-modal");
+    const modalCancel = document.getElementById("modal-cancel");
+    const modalOk = document.getElementById("modal-ok");
+    const toastEl = document.getElementById("toast");
+    const saveTimeEl = document.getElementById("save-time");
+
+    // ==========================================
+    // 起動時の初期化フロー（完全固定仕様）
+    // ==========================================
+    document.addEventListener("DOMContentLoaded", () => {
+      loadState();
+      updateCounts();
+      renderUsedTopics();
+      updateButtons();
+      showInitialMessage();
+
+      // その他補助UIの初期化
+      displayTodayDate();
+      updateSaveIndicator();
+
+      // イベントリスナーの登録
+      btnStart.addEventListener("click", startRoulette);
+      btnStop.addEventListener("click", stopRoulette);
+      btnUndo.addEventListener("click", undoLastTopic);
+      btnReset.addEventListener("click", openResetModal);
+
+      modalCancel.addEventListener("click", closeResetModal);
+      modalOk.addEventListener("click", resetAll);
+
+      btnToggleList.addEventListener("click", toggleUsedList);
+
+      // キーボード操作 (スペースキー)
+      document.addEventListener("keydown", handleKeyDown);
+    });
+
+    // ==========================================
+    // 状態管理メソッド（完全準拠）
+    // ==========================================
+    function saveState() {
+      const state = {
+        usedTopics: usedTopics,
+        lastTopic: lastTopic,
+        updatedAt: new Date().toISOString()
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      updateSaveIndicator();
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          usedTopics = [];
+          lastTopic = null;
+          return;
+        }
+
+        const state = JSON.parse(raw);
+        usedTopics = Array.isArray(state.usedTopics) ? state.usedTopics : [];
+        lastTopic = typeof state.lastTopic === "string" ? state.lastTopic : null;
+      } catch (error) {
+        console.warn("保存データの読み込みに失敗しました。初期状態で起動します。", error);
+        usedTopics = [];
+        lastTopic = null;
+      }
+    }
+
+    // 未使用お題の動的算出（完全準拠）
+    function getRemainingTopics() {
+      return topics.filter(topic => !usedTopics.includes(topic));
+    }
+
+    // ==========================================
+    // UI更新系関数
+    // ==========================================
+
+    // 日付表示
+    function displayTodayDate() {
+      const days = ["日", "月", "火", "水", "木", "金", "土"];
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = now.getMonth() + 1;
+      const date = now.getDate();
+      const day = days[now.getDay()];
+      todayDateEl.textContent = `${year}年 ${month}月 ${date}日 (${day})`;
+    }
+
+    // 10. 保存状態のインジケーター更新
+    function updateSaveIndicator() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          saveTimeEl.textContent = "なし";
+          return;
+        }
+        const state = JSON.parse(raw);
+        if (state.updatedAt) {
+          const date = new Date(state.updatedAt);
+          const hours = String(date.getHours()).padStart(2, '0');
+          const minutes = String(date.getMinutes()).padStart(2, '0');
+          saveTimeEl.textContent = `${hours}時${minutes}分`;
+        } else {
+          saveTimeEl.textContent = "なし";
+        }
+      } catch (e) {
+        saveTimeEl.textContent = "なし";
+      }
+    }
+
+    // カウント表示の更新
+    function updateCounts() {
+      const total = topics.length;
+      const used = usedTopics.length;
+      const remaining = total - used;
+
+      countTotalEl.textContent = total;
+      countRemainingEl.textContent = remaining;
+      countUsedEl.textContent = used;
+    }
+
+    // 使用済みリストの表示更新
+    function renderUsedTopics() {
+      usedListEl.innerHTML = "";
+      if (usedTopics.length === 0) {
+        noUsedTextEl.classList.remove("hidden");
+        usedListEl.classList.add("hidden");
+      } else {
+        noUsedTextEl.classList.add("hidden");
+        usedListEl.classList.remove("hidden");
+
+        // 直近に使用したものを上にするため逆順で表示
+        const reversedUsed = [...usedTopics].reverse();
+        reversedUsed.forEach(topic => {
+          const li = document.createElement("li");
+          li.className = "border-b border-slate-100 py-1.5 last:border-0 flex items-start gap-2 hover:bg-slate-100/50 rounded px-1 transition-colors";
+          
+          const checkSpan = document.createElement("span");
+          checkSpan.textContent = "✅";
+          checkSpan.className = "text-emerald-500 flex-shrink-0 mt-0.5";
+
+          const textSpan = document.createElement("span");
+          textSpan.textContent = topic;
+          textSpan.className = "leading-relaxed text-slate-600";
+
+          li.appendChild(checkSpan);
+          li.appendChild(textSpan);
+          usedListEl.appendChild(li);
+        });
+      }
+    }
+
+    // 各ボタンの状態を更新
+    function updateButtons() {
+      const remaining = getRemainingTopics().length;
+
+      if (isRunning) {
+        // 抽選中
+        btnStart.disabled = true;
+        btnStart.classList.add("opacity-50", "cursor-not-allowed");
+        btnStop.disabled = false;
+        btnStop.classList.remove("opacity-50", "cursor-not-allowed");
+        btnUndo.disabled = true;
+        btnUndo.classList.add("opacity-50", "cursor-not-allowed");
+        btnReset.disabled = true;
+        btnReset.classList.add("opacity-50", "cursor-not-allowed");
+      } else {
+        // 待機中
+        btnStop.disabled = true;
+        btnStop.classList.add("opacity-50", "cursor-not-allowed");
+        btnReset.disabled = false;
+        btnReset.classList.remove("opacity-50", "cursor-not-allowed");
+
+        // スタートボタン
+        if (remaining === 0) {
+          btnStart.disabled = true;
+          btnStart.classList.add("opacity-50", "cursor-not-allowed");
+        } else {
+          btnStart.disabled = false;
+          btnStart.classList.remove("opacity-50", "cursor-not-allowed");
+        }
+
+        // 1つ戻すボタン
+        if (lastTopic) {
+          btnUndo.disabled = false;
+          btnUndo.classList.remove("opacity-50", "cursor-not-allowed");
+        } else {
+          btnUndo.disabled = true;
+          btnUndo.classList.add("opacity-50", "cursor-not-allowed");
+        }
+      }
+    }
+
+    // 起動時の初期メッセージ表示
+    function showInitialMessage() {
+      const remaining = getRemainingTopics().length;
+
+      if (remaining === 0) {
+        cardStatusEl.textContent = "おめでとう！";
+        cardStatusEl.className = "text-emerald-500 font-black text-sm md:text-lg tracking-widest uppercase mb-4";
+        topicTextEl.textContent = "すべてのお題を使いました！「全部リセット」を押してね！";
+        decidedBadgeEl.classList.add("scale-0", "opacity-0");
+        decidedBadgeEl.classList.remove("scale-100", "opacity-100");
+      } else if (lastTopic) {
+        // 復元された前回のテーマを表示
+        cardStatusEl.textContent = "きまりました！";
+        cardStatusEl.className = "text-emerald-500 font-black text-sm md:text-lg tracking-widest uppercase mb-4";
+        topicTextEl.textContent = lastTopic;
+        decidedBadgeEl.classList.remove("scale-0", "opacity-0");
+        decidedBadgeEl.classList.add("scale-100", "opacity-100");
+      } else {
+        // 初期標準表示
+        cardStatusEl.textContent = "カードをめくろう！";
+        cardStatusEl.className = "text-amber-500 font-black text-sm md:text-lg tracking-widest uppercase mb-4";
+        topicTextEl.textContent = "スタート ボタンを おしてね！";
+        decidedBadgeEl.classList.add("scale-0", "opacity-0");
+        decidedBadgeEl.classList.remove("scale-100", "opacity-100");
+      }
+    }
+
+    // ==========================================
+    // ルーレット制御ロジック
+    // ==========================================
+
+    // ルーレット開始
+    function startRoulette() {
+      const remainingTopics = getRemainingTopics();
+      if (remainingTopics.length === 0) {
+        showToast("リセットすると最初から遊べるよ！");
+        return;
+      }
+
+      if (isRunning) return;
+
+      isRunning = true;
+      decidedBadgeEl.classList.add("scale-0", "opacity-0");
+      decidedBadgeEl.classList.remove("scale-100", "opacity-100");
+
+      updateButtons();
+
+      // カード振動とテロップ
+      topicCardEl.classList.add("animate-shake");
+      drumRollTextEl.classList.remove("invisible");
+      cardStatusEl.textContent = "えらび中・・・";
+      cardStatusEl.className = "text-orange-500 font-black text-sm md:text-lg tracking-widest uppercase mb-4";
+
+      // 100ms 間隔でお題を高速シャッフル
+      rouletteInterval = setInterval(() => {
+        const list = getRemainingTopics();
+        const randomIndex = Math.floor(Math.random() * list.length);
+        tempCurrentTopic = list[randomIndex];
+        topicTextEl.textContent = tempCurrentTopic;
+      }, 100);
+    }
+
+    // ルーレット停止 (4. 決定時に自動保存を行う)
+    function stopRoulette() {
+      if (!isRunning) return;
+
+      clearInterval(rouletteInterval);
+      topicCardEl.classList.remove("animate-shake");
+      drumRollTextEl.classList.add("invisible");
+
+      // 300msの余韻をもたせる
+      setTimeout(() => {
+        const chosenTopic = tempCurrentTopic;
+
+        // 状態更新
+        if (!usedTopics.includes(chosenTopic)) {
+          usedTopics.push(chosenTopic);
+          lastTopic = chosenTopic;
+        }
+
+        // 必ず決定時に保存・UI更新
+        saveState();
+        updateCounts();
+        renderUsedTopics();
+
+        // 決定ビジュアルのセット
+        cardStatusEl.textContent = "きまりました！";
+        cardStatusEl.className = "text-emerald-500 font-black text-sm md:text-lg tracking-widest uppercase mb-4";
+        topicTextEl.textContent = chosenTopic;
+
+        decidedBadgeEl.classList.remove("scale-0", "opacity-0");
+        decidedBadgeEl.classList.add("scale-100", "opacity-100");
+        
+        // 弾むアニメーション
+        topicCardEl.classList.remove("animate-bounce-in");
+        void topicCardEl.offsetWidth; // リフロー
+        topicCardEl.classList.add("animate-bounce-in");
+
+        isRunning = false;
+        updateButtons();
+      }, 300);
+    }
+
+    // 5. お題を1つ戻す（必ず保存）
+    function undoLastTopic() {
+      if (!lastTopic || isRunning) return;
+
+      const index = usedTopics.indexOf(lastTopic);
+      if (index > -1) {
+        usedTopics.splice(index, 1);
+        lastTopic = null; // lastTopicをnullにする
+
+        saveState();
+        updateCounts();
+        renderUsedTopics();
+        updateButtons();
+
+        // 画面の表示を準備状態にリセット
+        topicTextEl.textContent = "もどしたよ！もう一度おしてみよう！";
+        cardStatusEl.textContent = "準備OK！";
+        cardStatusEl.className = "text-amber-500 font-black text-sm md:text-lg tracking-widest uppercase mb-4";
+        decidedBadgeEl.classList.add("scale-0", "opacity-0");
+        decidedBadgeEl.classList.remove("scale-100", "opacity-100");
+
+        showToast("↩️ さっきのお題をもどしました");
+      }
+    }
+
+    // ==========================================
+    // リセットモーダルの挙動 (6. リセット時のみ削除)
+    // ==========================================
+    function openResetModal() {
+      if (isRunning) return;
+      confirmModal.classList.remove("hidden");
+      confirmModal.classList.add("flex");
+    }
+
+    function closeResetModal() {
+      confirmModal.classList.add("hidden");
+      confirmModal.classList.remove("flex");
+    }
+
+    function resetAll() {
+      // 履歴削除
+      localStorage.removeItem(STORAGE_KEY);
+      usedTopics = [];
+      lastTopic = null;
+
+      closeResetModal();
+      
+      // UIと状態表示のリセット
+      updateCounts();
+      renderUsedTopics();
+      updateButtons();
+      showInitialMessage();
+      updateSaveIndicator();
+
+      showToast("🔄 最初からやり直せるようになったよ！");
+    }
+
+    // ==========================================
+    // アコーディオン & ユーティリティ
+    // ==========================================
+    function toggleUsedList() {
+      const isHidden = usedListContainer.classList.contains("hidden");
+      if (isHidden) {
+        usedListContainer.classList.remove("hidden");
+        toggleIconEl.textContent = "▲";
+      } else {
+        usedListContainer.classList.add("hidden");
+        toggleIconEl.textContent = "▼";
+      }
+    }
+
+    // スペースキー押下処理
+    function handleKeyDown(e) {
+      if (e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') {
+        return;
+      }
+
+      if (e.code === "Space") {
+        e.preventDefault();
+        if (!isRunning) {
+          const remaining = getRemainingTopics();
+          if (remaining.length > 0) {
+            startRoulette();
+          } else {
+            showToast("リセットすると最初から遊べるよ！");
+          }
+        } else {
+          stopRoulette();
+        }
+      }
+    }
+
+    // トースト通知
+    let toastTimeout = null;
+    function showToast(message) {
+      toastEl.textContent = message;
+      toastEl.classList.remove("opacity-0", "translate-y-4", "pointer-events-none");
+      toastEl.classList.add("opacity-100", "translate-y-0");
+
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toastEl.classList.add("opacity-0", "translate-y-4", "pointer-events-none");
+        toastEl.classList.remove("opacity-100", "translate-y-0");
+      }, 3000);
+    }
+  </script>
+</body>
+</html>
+<!-- 
+==================================================
+【11. 動作確認手順】
+==================================================
+以下のステップで、お題履歴が正しく localStorage に自動保存されるかテストしてください。
+
+1. [スタート] ボタンを押す
+   └ カード内のテキストが高速シャッフルされ、ステータスが「えらび中・・・」になります。
+2. [ストップ] ボタンを押してお題を決定する
+   └ 「今日のテーマに決定！」と表示され、カードがポンッと弾むアニメーションをします。
+3. カウント部分の「のこりのお題」が「1つ」減ることを確認する
+   └ 下部の保存ステータス「最終保存」の時間（現在時刻）が更新されます。
+4. ブラウザで「ページを再読み込み (F5キーなど)」する
+   └ 画面の「のこりのお題」の数と、カードに表示されている決定されたお題が維持されたまま復元されます。
+5. 「つかったお題のリスト」を開き、さきほど決定したお題が履歴リストに入っていることを確認する。
+6. ブラウザのタブまたはブラウザ自体を一度完全に閉じ、もう一度このファイルをブラウザで開く
+   └ 前回の使用履歴や残り数カウント、最終保存時刻が完全に残った状態で起動します。
+7. [直前のお題を戻す] を押すと、履歴から消え、カウントが元に戻ることを確認する。
+8. [全部リセット] を押し、確認ダイヤログで「リセットする」を押すと、履歴が完全にゼロに戻ることを確認する。
+==================================================
+-->
